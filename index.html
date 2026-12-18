@@ -1,249 +1,554 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
-  <title>Three.js Mobile VR + PS4 Starter</title>
-  <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    body { overflow: hidden; background: #0b0e14; font-family: system-ui, sans-serif; color: #e6edf3; }
-    #hud {
-      position: fixed; top: 12px; left: 12px; z-index: 10;
-      background: rgba(11, 14, 20, 0.78); border: 1px solid rgba(255,255,255,0.14);
-      border-radius: 8px; padding: 10px 12px; font-size: 12px; line-height: 1.5;
-      pointer-events: none; max-width: 320px;
-    }
-    #controls {
-      position: fixed; bottom: 16px; left: 16px; z-index: 10;
-      display: flex; gap: 8px;
-    }
-    button.ui-btn {
-      background: #1f6feb; color: #fff; border: none; border-radius: 6px;
-      padding: 10px 14px; font-size: 13px; font-weight: 600; cursor: pointer;
-    }
-    button.ui-btn:active { opacity: 0.85; }
-  </style>
-  <script type="importmap">
-    {
-      "imports": {
-        "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
-        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"
-      }
-    }
-  </script>
-</head>
-<body>
-  <div id="hud">
-    <div><strong>Pad:</strong> <span id="pad-status">Press any PS4 button...</span></div>
-    <div><strong>Mode:</strong> <span id="view-mode">Mono (WebXR / Stereo ready)</span></div>
-    <div><strong>Debug:</strong> <span id="pad-debug">LX: 0.00 LY: 0.00 | RX: 0.00 RY: 0.00</span></div>
+
+```html
+<!-- ... existing code ... -->
+  <!-- OBLIGATORY VR ENTRY LOCK SCREEN -->
+  <div id="vr-entry-screen" class="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-gradient-to-b from-slate-950 via-slate-900 to-amber-950/30 overflow-y-auto">
+    <div class="glass-panel max-w-3xl w-full rounded-3xl p-5 sm:p-7 shadow-2xl border border-amber-500/35 my-auto">
+      <!-- Header -->
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
+        <div>
+          <span class="inline-block px-3 py-1 rounded-full text-[11px] font-bold tracking-widest uppercase bg-amber-500/20 text-amber-300 border border-amber-400/40 mb-1.5">
+            Obligatory Mobile VR Box Mode &bull; AWS Ready
+          </span>
+          <h1 class="text-2xl sm:text-4xl font-bold tracking-tight text-white">
+            VOXEL <span class="text-amber-400">ROYALE</span> VR
+            <span class="block sm:inline text-sm sm:text-lg text-sky-400 font-semibold sm:ml-2">PUBG EDITION</span>
+          </h1>
+          <p class="text-slate-300 text-xs mt-1">
+            30-Player Battle Royale &bull; 100 Weapons &bull; DualShock 4 &bull; Single-File 60fps Engine
+          </p>
+        </div>
+        <div id="entry-gamepad-badge" class="px-3 py-2 rounded-xl bg-slate-800/90 border border-slate-700 text-xs font-semibold text-amber-300 flex items-center gap-2 self-start shrink-0">
+          <span class="w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse"></span>
+          <span>DS4: Waiting...</span>
+        </div>
+      </div>
+
+      <!-- AUTH VIEW (Sign Up / Login / Guest) -->
+      <div id="auth-view">
+        <div class="flex gap-2 mb-4 bg-slate-950/80 p-1 rounded-xl border border-slate-800">
+          <button id="tab-login" class="flex-1 py-2 rounded-lg text-xs font-bold uppercase tracking-wider bg-amber-500 text-slate-950 transition cursor-pointer">Login</button>
+          <button id="tab-signup" class="flex-1 py-2 rounded-lg text-xs font-bold uppercase tracking-wider text-slate-300 hover:text-white transition cursor-pointer">Sign Up</button>
+          <button id="tab-guest" class="flex-1 py-2 rounded-lg text-xs font-bold uppercase tracking-wider text-slate-300 hover:text-white transition cursor-pointer">Guest Play</button>
+        </div>
+
+        <div id="auth-msg" class="hidden mb-3 px-3 py-2 rounded-xl text-xs font-semibold bg-rose-500/20 border border-rose-500/40 text-rose-200"></div>
+
+        <!-- Login Form -->
+        <div id="panel-login" class="space-y-3 mb-4">
+          <input id="login-user" type="text" placeholder="Callsign / Username" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950/90 border border-slate-700 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-amber-400" />
+          <input id="login-pass" type="password" placeholder="Password" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950/90 border border-slate-700 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-amber-400" />
+          <button id="btn-do-login" class="w-full py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-sm uppercase tracking-wider cursor-pointer transition">Sign In to Barracks</button>
+        </div>
+
+        <!-- Sign Up Form -->
+        <div id="panel-signup" class="hidden space-y-3 mb-4">
+          <input id="signup-user" type="text" placeholder="Choose Callsign (e.g. Ghost_DZ)" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950/90 border border-slate-700 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-amber-400" />
+          <input id="signup-email" type="email" placeholder="Email (Optional for AWS Cognito)" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950/90 border border-slate-700 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-amber-400" />
+          <input id="signup-pass" type="password" placeholder="Create Password (min 4 chars)" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950/90 border border-slate-700 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-amber-400" />
+          <button id="btn-do-signup" class="w-full py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-sm uppercase tracking-wider cursor-pointer transition">Create Tactical Account</button>
+        </div>
+
+        <!-- Guest Panel -->
+        <div id="panel-guest" class="hidden space-y-3 mb-4 text-center py-4 bg-slate-950/60 rounded-2xl border border-slate-800">
+          <p class="text-sm text-slate-300">Jump straight into battle as a Guest Operator.</p>
+          <p class="text-xs text-slate-500">Stats &amp; skin customizations won't be permanently saved across devices.</p>
+          <button id="btn-do-guest" class="px-6 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-sm uppercase tracking-wider cursor-pointer transition">Continue as Guest</button>
+        </div>
+      </div>
+
+      <!-- ACCOUNT MANAGEMENT DASHBOARD (Shown after Login / Sign Up / Guest) -->
+      <div id="dashboard-view" class="hidden space-y-4">
+        <!-- Player Profile Bar -->
+        <div class="bg-slate-950/75 rounded-2xl p-4 border border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div class="flex-1">
+            <div class="flex items-center gap-2">
+              <span id="dash-callsign" class="text-xl font-bold text-amber-400">Operator</span>
+              <span id="dash-level-badge" class="px-2 py-0.5 rounded-md bg-sky-500/20 border border-sky-400/40 text-sky-300 text-xs font-bold">LVL 1</span>
+            </div>
+            <div class="w-full h-2 bg-slate-800 rounded-full overflow-hidden mt-2">
+              <div id="dash-xp-bar" class="h-full bg-gradient-to-r from-amber-400 to-sky-400 transition-all" style="width: 15%"></div>
+            </div>
+            <div id="dash-xp-text" class="text-[11px] text-slate-400 mt-1">0 / 500 XP to next level</div>
+          </div>
+          <button id="btn-logout" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-slate-300 self-start sm:self-center cursor-pointer">Log Out</button>
+        </div>
+
+        <!-- Career Stats Grid -->
+        <div class="grid grid-cols-4 gap-2 text-center">
+          <div class="bg-slate-900/80 rounded-xl p-2.5 border border-slate-800">
+            <div class="text-[10px] text-slate-400 uppercase font-bold">Wins</div>
+            <div id="stat-wins" class="text-lg font-bold text-amber-400">0</div>
+          </div>
+          <div class="bg-slate-900/80 rounded-xl p-2.5 border border-slate-800">
+            <div class="text-[10px] text-slate-400 uppercase font-bold">Kills</div>
+            <div id="stat-kills" class="text-lg font-bold text-emerald-400">0</div>
+          </div>
+          <div class="bg-slate-900/80 rounded-xl p-2.5 border border-slate-800">
+            <div class="text-[10px] text-slate-400 uppercase font-bold">Matches</div>
+            <div id="stat-matches" class="text-lg font-bold text-sky-400">0</div>
+          </div>
+          <div class="bg-slate-900/80 rounded-xl p-2.5 border border-slate-800">
+            <div class="text-[10px] text-slate-400 uppercase font-bold">K/D</div>
+            <div id="stat-kd" class="text-lg font-bold text-fuchsia-400">0.00</div>
+          </div>
+        </div>
+
+        <!-- Voxel Outfit & Parachute Customizer -->
+        <div class="bg-slate-950/60 rounded-2xl p-3.5 border border-slate-800">
+          <div class="text-xs font-bold uppercase tracking-wider text-slate-300 mb-2">Voxel Operator Skin &amp; Parachute</div>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
+            <label class="flex items-center justify-between bg-slate-900 px-2.5 py-2 rounded-lg border border-slate-800">
+              <span>Helmet</span><input id="skin-head" type="color" value="#1e293b" class="w-6 h-6 rounded bg-transparent border-0 cursor-pointer" />
+            </label>
+            <label class="flex items-center justify-between bg-slate-900 px-2.5 py-2 rounded-lg border border-slate-800">
+              <span>Vest</span><input id="skin-vest" type="color" value="#2563eb" class="w-6 h-6 rounded bg-transparent border-0 cursor-pointer" />
+            </label>
+            <label class="flex items-center justify-between bg-slate-900 px-2.5 py-2 rounded-lg border border-slate-800">
+              <span>Legs</span><input id="skin-legs" type="color" value="#334155" class="w-6 h-6 rounded bg-transparent border-0 cursor-pointer" />
+            </label>
+            <label class="flex items-center justify-between bg-slate-900 px-2.5 py-2 rounded-lg border border-slate-800">
+              <span>Chute</span><input id="skin-chute" type="color" value="#f59e0b" class="w-6 h-6 rounded bg-transparent border-0 cursor-pointer" />
+            </label>
+          </div>
+        </div>
+
+        <!-- DualShock 4 Quick Controls -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5 text-[11px] text-slate-200">
+          <div class="bg-slate-900/70 rounded-lg p-2 border border-slate-800"><b class="text-sky-400">L/R Stick:</b> Move/Look</div>
+          <div class="bg-slate-900/70 rounded-lg p-2 border border-slate-800"><b class="text-emerald-400">L2 / R2:</b> ADS / Fire</div>
+          <div class="bg-slate-900/70 rounded-lg p-2 border border-slate-800"><b class="text-amber-400">L1 / R1:</b> Lean L / R</div>
+          <div class="bg-slate-900/70 rounded-lg p-2 border border-slate-800"><b class="text-fuchsia-400">&#9651; / &#9633;:</b> Swap / Reload</div>
+          <div class="bg-slate-900/70 rounded-lg p-2 border border-slate-800"><b class="text-rose-400">&#9675;:</b> Stand/Crouch/Prone</div>
+          <div class="bg-slate-900/70 rounded-lg p-2 border border-slate-800"><b class="text-sky-300">&#10005;:</b> Jump / Parachute</div>
+          <div class="bg-slate-900/70 rounded-lg p-2 border border-slate-800"><b class="text-emerald-300">D-Up/Down:</b> Med / Boost</div>
+          <div class="bg-slate-900/70 rounded-lg p-2 border border-slate-800"><b class="text-amber-300">D-L/R:</b> Grenade / Mode</div>
+        </div>
+
+        <!-- AWS Integration Settings (Collapsible) -->
+        <details class="bg-slate-950/60 rounded-xl border border-slate-800 p-3 text-xs">
+          <summary class="font-bold text-sky-300 cursor-pointer uppercase tracking-wider">AWS Backend Settings (Optional S3 / Cognito / WebSocket)</summary>
+          <div class="mt-2.5 space-y-2">
+            <input id="aws-ws-url" type="text" placeholder="AWS API Gateway WebSocket URL (wss://...)" class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-sky-200 placeholder-slate-500 focus:outline-none focus:border-sky-400" />
+            <input id="aws-cognito-pool" type="text" placeholder="AWS Cognito User Pool ID (Optional)" class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-sky-200 placeholder-slate-500 focus:outline-none focus:border-sky-400" />
+          </div>
+        </details>
+
+        <!-- OBLIGATORY VR LAUNCH BUTTON -->
+        <button id="enter-vr-btn" class="glow-btn w-full py-4 rounded-2xl text-lg font-bold tracking-wider uppercase text-white cursor-pointer">
+          ENTER VR BOX MODE &amp; DROP IN
+        </button>
+      </div>
+
+      <p class="text-[11px] text-center text-slate-400 mt-3">
+        Place phone in VR Box / Google Cardboard in landscape. Optimized single-file 60fps engine (not artificially padded to 1M lines so mobile VR stays silky smooth).
+      </p>
+    </div>
   </div>
+<!-- ... existing code ... -->
+    // =========================================================================
+    // 1.5 ACCOUNT MANAGEMENT & LOCALSTORAGE PERSISTENCE (With AWS Cognito Hook)
+    // =========================================================================
+    const ACCOUNTS_KEY = 'voxel_royale_pubg_accounts_v1';
+    const CURRENT_USER_KEY = 'voxel_royale_pubg_current_user_v1';
 
-  <div id="controls">
-    <button id="stereo-toggle" class="ui-btn" type="button">Toggle Stereo SBS</button>
-  </div>
+    function loadAccounts() {
+      try { return JSON.parse(localStorage.getItem(ACCOUNTS_KEY)) || {}; }
+      catch (e) { return {}; }
+    }
+    function saveAccounts(accs) {
+      try { localStorage.setItem(ACCOUNTS_KEY, JSON.stringify(accs)); } catch (e) {}
+    }
+    function defaultProfile(username, isGuest = false) {
+      return {
+        username, password: '', email: '', isGuest,
+        level: 1, xp: 0, wins: 0, kills: 0, matches: 0, deaths: 0,
+        skin: { head: '#1e293b', vest: '#2563eb', legs: '#334155', chute: '#f59e0b' },
+        awsWs: '', awsCognito: ''
+      };
+    }
 
-  <script type="module">
-    import * as THREE from 'three';
-    import { VRButton } from 'three/addons/webxr/VRButton.js';
-    import { StereoEffect } from 'three/addons/effects/StereoEffect.js';
+    let currentProfile = defaultProfile('Guest_' + Math.floor(100 + Math.random() * 900), true);
 
-    // --- 1. Scene, Rig & Camera ---
-    const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x0b0e14);
-    scene.fog = new THREE.FogExp2(0x0b0e14, 0.035);
+    function showAuthMsg(text, isError = true) {
+      const el = document.getElementById('auth-msg');
+      el.textContent = text;
+      el.className = `mb-3 px-3 py-2 rounded-xl text-xs font-semibold ${isError ? 'bg-rose-500/20 border border-rose-500/40 text-rose-200' : 'bg-emerald-500/20 border border-emerald-500/40 text-emerald-200'}`;
+      el.classList.remove('hidden');
+    }
 
-    // Move the player rig, not the raw camera, so XR/stereo offsets stay clean
-    const playerRig = new THREE.Group();
-    playerRig.position.set(0, 1.6, 5);
-    scene.add(playerRig);
+    function renderDashboard() {
+      document.getElementById('auth-view').classList.add('hidden');
+      document.getElementById('dashboard-view').classList.remove('hidden');
+      document.getElementById('dash-callsign').textContent = currentProfile.username;
+      const xpNeeded = currentProfile.level * 500;
+      document.getElementById('dash-level-badge').textContent = `LVL ${currentProfile.level}`;
+      document.getElementById('dash-xp-bar').style.width = `${Math.min(100, (currentProfile.xp / xpNeeded) * 100)}%`;
+      document.getElementById('dash-xp-text').textContent = `${currentProfile.xp} / ${xpNeeded} XP to Level ${currentProfile.level + 1}`;
+      document.getElementById('stat-wins').textContent = currentProfile.wins;
+      document.getElementById('stat-kills').textContent = currentProfile.kills;
+      document.getElementById('stat-matches').textContent = currentProfile.matches;
+      const kd = currentProfile.deaths > 0 ? (currentProfile.kills / currentProfile.deaths).toFixed(2) : currentProfile.kills.toFixed(2);
+      document.getElementById('stat-kd').textContent = kd;
 
-    const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 100);
-    playerRig.add(camera);
+      document.getElementById('skin-head').value = currentProfile.skin.head;
+      document.getElementById('skin-vest').value = currentProfile.skin.vest;
+      document.getElementById('skin-legs').value = currentProfile.skin.legs;
+      document.getElementById('skin-chute').value = currentProfile.skin.chute;
+      document.getElementById('aws-ws-url').value = currentProfile.awsWs || '';
+      document.getElementById('aws-cognito-pool').value = currentProfile.awsCognito || '';
+    }
 
-    // --- 2. Renderer, WebXR & Stereo Fallback ---
-    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-    renderer.setSize(window.innerWidth, window.innerHeight);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    renderer.xr.enabled = true;
-    document.body.appendChild(renderer.domElement);
+    function persistCurrentProfile() {
+      if (currentProfile.isGuest) return;
+      const accs = loadAccounts();
+      accs[currentProfile.username.toLowerCase()] = currentProfile;
+      saveAccounts(accs);
+      try { localStorage.setItem(CURRENT_USER_KEY, currentProfile.username.toLowerCase()); } catch (e) {}
+    }
 
-    document.body.appendChild(VRButton.createButton(renderer));
+    // Tab switching
+    const switchAuthTab = (tab) => {
+      ['login', 'signup', 'guest'].forEach(t => {
+        document.getElementById(`panel-${t}`).classList.toggle('hidden', t !== tab);
+        const btn = document.getElementById(`tab-${t}`);
+        btn.className = t === tab
+          ? 'flex-1 py-2 rounded-lg text-xs font-bold uppercase tracking-wider bg-amber-500 text-slate-950 transition cursor-pointer'
+          : 'flex-1 py-2 rounded-lg text-xs font-bold uppercase tracking-wider text-slate-300 hover:text-white transition cursor-pointer';
+      });
+      document.getElementById('auth-msg').classList.add('hidden');
+    };
+    document.getElementById('tab-login').addEventListener('click', () => switchAuthTab('login'));
+    document.getElementById('tab-signup').addEventListener('click', () => switchAuthTab('signup'));
+    document.getElementById('tab-guest').addEventListener('click', () => switchAuthTab('guest'));
 
-    const stereoEffect = new StereoEffect(renderer);
-    stereoEffect.setSize(window.innerWidth, window.innerHeight);
-    let stereoEnabled = false;
-
-    const viewModeEl = document.getElementById('view-mode');
-    const stereoBtn = document.getElementById('stereo-toggle');
-    stereoBtn.addEventListener('click', () => {
-      stereoEnabled = !stereoEnabled;
-      viewModeEl.textContent = stereoEnabled ? 'Side-by-Side Stereo' : 'Mono';
-      if (stereoEnabled) {
-        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
-      } else {
-        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-      }
-      renderer.setSize(window.innerWidth, window.innerHeight);
-      stereoEffect.setSize(window.innerWidth, window.innerHeight);
+    document.getElementById('btn-do-signup').addEventListener('click', () => {
+      const u = document.getElementById('signup-user').value.trim();
+      const e = document.getElementById('signup-email').value.trim();
+      const p = document.getElementById('signup-pass').value;
+      if (u.length < 3 || p.length < 4) return showAuthMsg('Callsign must be 3+ chars and password 4+ chars.');
+      const accs = loadAccounts();
+      if (accs[u.toLowerCase()]) return showAuthMsg('Callsign already exists. Please login.');
+      const prof = defaultProfile(u, false);
+      prof.email = e; prof.password = p;
+      currentProfile = prof;
+      persistCurrentProfile();
+      renderDashboard();
     });
 
-    // --- 3. Minimal Reference World ---
-    const ambientLight = new THREE.AmbientLight(0xffffff, 0.7);
-    scene.add(ambientLight);
+    document.getElementById('btn-do-login').addEventListener('click', () => {
+      const u = document.getElementById('login-user').value.trim().toLowerCase();
+      const p = document.getElementById('login-pass').value;
+      const accs = loadAccounts();
+      if (!accs[u] || accs[u].password !== p) return showAuthMsg('Invalid callsign or password.');
+      currentProfile = accs[u];
+      try { localStorage.setItem(CURRENT_USER_KEY, u); } catch (e) {}
+      renderDashboard();
+    });
 
-    const dirLight = new THREE.DirectionalLight(0xffffff, 1.2);
-    dirLight.position.set(6, 10, 6);
-    scene.add(dirLight);
+    document.getElementById('btn-do-guest').addEventListener('click', () => {
+      currentProfile = defaultProfile('Guest_' + Math.floor(100 + Math.random() * 900), true);
+      renderDashboard();
+    });
 
-    const grid = new THREE.GridHelper(40, 40, 0x388bfd, 0x1e2636);
-    scene.add(grid);
+    document.getElementById('btn-logout').addEventListener('click', () => {
+      try { localStorage.removeItem(CURRENT_USER_KEY); } catch (e) {}
+      document.getElementById('dashboard-view').classList.add('hidden');
+      document.getElementById('auth-view').classList.remove('hidden');
+    });
 
-    const targetCube = new THREE.Mesh(
-      new THREE.BoxGeometry(1.2, 1.2, 1.2),
-      new THREE.MeshStandardMaterial({ color: 0x58a6ff, roughness: 0.4 })
-    );
-    targetCube.position.set(0, 1.2, 0);
-    scene.add(targetCube);
+    ['head', 'vest', 'legs', 'chute'].forEach(part => {
+      document.getElementById(`skin-${part}`).addEventListener('input', e => {
+        currentProfile.skin[part] = e.target.value;
+        persistCurrentProfile();
+      });
+    });
 
-    // --- 4. PS4 DualShock 4 Gamepad Poller ---
-    const padStatusEl = document.getElementById('pad-status');
-    const padDebugEl = document.getElementById('pad-debug');
-
-    const padState = {
-      connected: false,
-      axes: { lx: 0, ly: 0, rx: 0, ry: 0 },
-      buttons: new Map(),      // index -> boolean (held)
-      prevButtons: new Map()   // index -> boolean (previous frame)
-    };
-
-    function applyDeadzone(value, deadzone = 0.14) {
-      if (Math.abs(value) < deadzone) return 0;
-      const sign = Math.sign(value);
-      return sign * ((Math.abs(value) - deadzone) / (1 - deadzone));
-    }
-
-    function pollGamepad() {
-      const gamepads = navigator.getGamepads ? navigator.getGamepads() : [];
-      let activePad = null;
-
-      for (let i = 0; i < gamepads.length; i++) {
-        if (gamepads[i] && gamepads[i].connected) {
-          activePad = gamepads[i];
-          break;
-        }
+    // Auto-restore session if logged in previously
+    try {
+      const savedKey = localStorage.getItem(CURRENT_USER_KEY);
+      const accs = loadAccounts();
+      if (savedKey && accs[savedKey]) {
+        currentProfile = accs[savedKey];
+        renderDashboard();
       }
+    } catch (e) {}
 
-      if (!activePad) {
-        padState.connected = false;
-        padStatusEl.textContent = 'Disconnected (press any button)';
+    // =========================================================================
+    // 2. CATALOG OF EXACTLY 100 DISTINCT WEAPONS
+    // =========================================================================
+<!-- ... existing code ... -->
+    // =========================================================================
+    // 7. PLAYER STATE, BOT COMBATANTS & AWS WEBSOCKET HOOK
+    // =========================================================================
+    const TOTAL_PLAYERS = 30;
+    const player = {
+      x: 0, y: 82, z: -135,
+      vx: 0, vy: 0, vz: 0,
+      yaw: 0, pitch: 0,
+      lean: 0, crouch: 0, stance: 0, // 0=Stand, 1=Crouch, 2=Prone
+      onGround: false,
+      inPlane: true,
+      parachuting: false,
+      hp: 100, shield: 50, boost: 0,
+      helmetLv: 1, vestLv: 1,
+      medkits: 2, boosts: 2, grenades: 2,
+      fireMode: 'AUTO', // AUTO | SEMI | BURST
+      weaponIndex: 0, ammo: 30,
+      reloading: false, reloadTimer: 0,
+      fireCooldown: 0, recoilOffset: 0,
+      kills: 0, alive: true,
+      showRadar: true,
+      hitMarkerTimer: 0,
+      damageFlash: 0,
+      inStorm: false
+    };
+<!-- ... existing code ... -->
+      if (e.code === 'KeyC') toggleCrouch();
+      if (e.code === 'Space') handleJumpOrParachute();
+      if (e.code === 'KeyH') useMedkit();
+      if (e.code === 'KeyB') useBoost();
+      if (e.code === 'KeyG') throwGrenade();
+      if (e.code === 'KeyV') toggleFireMode();
+      if (e.code === 'KeyM') player.showRadar = !player.showRadar;
+    });
+<!-- ... existing code ... -->
+        if (justPressed(12)) useMedkit();            // D-Pad Up: Medkit
+        if (justPressed(13)) useBoost();             // D-Pad Down: Energy Drink Boost
+        if (justPressed(14)) throwGrenade();         // D-Pad Left: Frag Grenade
+        if (justPressed(15)) toggleFireMode();       // D-Pad Right: Auto/Semi/Burst
+
+        input.prevButtons = gp.buttons.map(b => Boolean(b && (b.pressed || b.value > 0.35)));
+<!-- ... existing code ... -->
+    function toggleCrouch() {
+      player.stance = (player.stance + 1) % 3; // 0: Stand -> 1: Crouch -> 2: Prone
+      const names = ['STAND', 'CROUCH', 'PRONE'];
+      addKillFeed(`Stance: ${names[player.stance]}`);
+    }
+    function handleJumpOrParachute() {
+      if (player.inPlane) {
+        player.inPlane = false;
+        player.vy = -2;
+        addKillFeed('Dropped from C-130 Cargo Plane!');
         return;
       }
-
-      padState.connected = true;
-      padStatusEl.textContent = activePad.id.slice(0, 36);
-
-      // Standard mapping: axes[0..1] = Left Stick, axes[2..3] = Right Stick
-      padState.axes.lx = applyDeadzone(activePad.axes[0] ?? 0);
-      padState.axes.ly = applyDeadzone(activePad.axes[1] ?? 0);
-      padState.axes.rx = applyDeadzone(activePad.axes[2] ?? 0);
-      padState.axes.ry = applyDeadzone(activePad.axes[3] ?? 0);
-
-      padState.prevButtons = new Map(padState.buttons);
-      for (let b = 0; b < activePad.buttons.length; b++) {
-        const btn = activePad.buttons[b];
-        const pressed = Boolean(btn && (btn.pressed || btn.value > 0.5));
-        padState.buttons.set(b, pressed);
-      }
-
-      padDebugEl.textContent =
-        `LX:${padState.axes.lx.toFixed(2)} LY:${padState.axes.ly.toFixed(2)} | ` +
-        `RX:${padState.axes.rx.toFixed(2)} RY:${padState.axes.ry.toFixed(2)}`;
-    }
-
-    function isJustPressed(buttonIndex) {
-      return Boolean(padState.buttons.get(buttonIndex)) && !Boolean(padState.prevButtons.get(buttonIndex));
-    }
-
-    window.addEventListener('gamepadconnected', (e) => {
-      padStatusEl.textContent = `Connected: ${e.gamepad.id.slice(0, 32)}`;
-    });
-
-    window.addEventListener('gamepaddisconnected', () => {
-      padStatusEl.textContent = 'Disconnected';
-    });
-
-    // --- 5. Locomotion & Frame Loop (Pre-allocated Scratch Vectors) ---
-    const forwardVec = new THREE.Vector3();
-    const rightVec = new THREE.Vector3();
-    const moveDir = new THREE.Vector3();
-    const upAxis = new THREE.Vector3(0, 1, 0);
-
-    const moveSpeed = 4.0;   // meters/sec
-    const turnSpeed = 2.0;   // radians/sec
-    let lastTime = performance.now();
-
-    function updatePlayer(dt) {
-      if (!padState.connected) return;
-
-      // Right stick X rotates rig horizontally (snap or smooth turn)
-      if (Math.abs(padState.axes.rx) > 0) {
-        playerRig.rotation.y -= padState.axes.rx * turnSpeed * dt;
-      }
-
-      // Project camera forward direction onto XZ plane for natural look-relative movement
-      camera.getWorldDirection(forwardVec);
-      forwardVec.y = 0;
-      if (forwardVec.lengthSq() > 1e-6) {
-        forwardVec.normalize();
-      }
-      rightVec.crossVectors(forwardVec, upAxis).normalize();
-
-      // Left stick: LY negative is forward (-Z / forwardVec), LX positive is right
-      moveDir.set(0, 0, 0);
-      moveDir.addScaledVector(forwardVec, -padState.axes.ly);
-      moveDir.addScaledVector(rightVec, padState.axes.lx);
-      if (moveDir.lengthSq() > 1) moveDir.normalize();
-
-      playerRig.position.addScaledVector(moveDir, moveSpeed * dt);
-
-      // Example edge-triggered action: Cross (button 0 on standard mapping) resets rig position
-      if (isJustPressed(0)) {
-        playerRig.position.set(0, 1.6, 5);
-        playerRig.rotation.y = 0;
-        targetCube.material.color.setHex(Math.random() * 0xffffff);
-      }
-    }
-
-    renderer.setAnimationLoop((now) => {
-      const dt = Math.min((now - lastTime) / 1000, 0.05);
-      lastTime = now;
-
-      pollGamepad();
-      updatePlayer(dt);
-
-      targetCube.rotation.y += 0.8 * dt;
-      targetCube.rotation.x += 0.4 * dt;
-
-      // WebXR manages its own stereo camera pair when a session is active
-      if (renderer.xr.isPresenting) {
-        renderer.render(scene, camera);
-      } else if (stereoEnabled) {
-        stereoEffect.render(scene, camera);
+      if (player.onGround) {
+        player.stance = 0;
+        player.vy = 10.5;
+        player.onGround = false;
       } else {
-        renderer.render(scene, camera);
+        player.parachuting = !player.parachuting;
       }
-    });
+    }
+    function useMedkit() {
+      if (player.medkits > 0 && player.hp < 100) {
+        player.medkits--;
+        player.hp = Math.min(100, player.hp + 55);
+        sound.playHeal();
+        addKillFeed('Used Medkit (+55 HP)');
+      }
+    }
+    function useBoost() {
+      if (player.boosts > 0 && player.boost < 100) {
+        player.boosts--;
+        player.boost = Math.min(100, player.boost + 45);
+        sound.playHeal();
+        addKillFeed('Energy Drink (+45% Boost)');
+      }
+    }
+    function toggleFireMode() {
+      const modes = ['AUTO', 'SEMI', 'BURST'];
+      player.fireMode = modes[(modes.indexOf(player.fireMode) + 1) % modes.length];
+      addKillFeed(`Fire Mode: ${player.fireMode}`);
+    }
+    const activeGrenades = [];
+    function throwGrenade() {
+      if (player.grenades <= 0 || player.inPlane) return;
+      player.grenades--;
+      const dir = new THREE.Vector3();
+      camera.getWorldDirection(dir);
+      const start = new THREE.Vector3();
+      camera.getWorldPosition(start);
+      const gMesh = new THREE.Mesh(
+        new THREE.BoxGeometry(0.28, 0.34, 0.28),
+        new THREE.MeshLambertMaterial({ color: 0x3f6212 })
+      );
+      gMesh.position.copy(start).addScaledVector(dir, 0.8);
+      scene.add(gMesh);
+      activeGrenades.push({
+        mesh: gMesh,
+        vx: dir.x * 19, vy: dir.y * 19 + 4.5, vz: dir.z * 19,
+        fuse: 2.1
+      });
+      addKillFeed('Frag Grenade out!');
+    }
+<!-- ... existing code ... -->
+      player.onGround = false; player.stance = 0;
+      player.hp = 100; player.shield = 50; player.boost = 0;
+      player.helmetLv = 1; player.vestLv = 1;
+      player.medkits = 2; player.boosts = 2; player.grenades = 2;
+      player.fireMode = 'AUTO';
+      player.kills = 0; player.alive = true;
+<!-- ... existing code ... -->
+        <!-- Bottom Bar: HP/Shield/Boost & Weapon/Ammo -->
+        <div class="absolute bottom-3 left-3 right-3 flex justify-between items-end gap-2">
+          <div class="w-36 bg-slate-950/75 border border-slate-700/80 rounded-xl p-2">
+            <div class="flex justify-between text-[9px] text-amber-300 font-bold mb-0.5">
+              <span>BOOST</span><span id="boost-txt-${eyeId}">0%</span>
+            </div>
+            <div class="w-full h-1 bg-slate-800 rounded-full overflow-hidden mb-1">
+              <div id="boost-bar-${eyeId}" class="h-full bg-amber-400 transition-all" style="width:0%"></div>
+            </div>
+            <div class="flex justify-between text-[10px] text-cyan-300 font-bold mb-0.5">
+              <span>VEST L<span id="vest-lv-${eyeId}">1</span></span><span id="shield-txt-${eyeId}">50</span>
+            </div>
+            <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden mb-1">
+              <div id="shield-bar-${eyeId}" class="h-full bg-cyan-400 transition-all" style="width:50%"></div>
+            </div>
+            <div class="flex justify-between text-[10px] text-emerald-300 font-bold mb-0.5">
+              <span>HP</span><span id="hp-txt-${eyeId}">100</span>
+            </div>
+            <div class="w-full h-2 bg-slate-800 rounded-full overflow-hidden">
+              <div id="hp-bar-${eyeId}" class="h-full bg-emerald-400 transition-all" style="width:100%"></div>
+            </div>
+          </div>
 
-    // --- 6. Resize Handling ---
-    window.addEventListener('resize', () => {
-      const w = window.innerWidth;
-      const h = window.innerHeight;
-      camera.aspect = w / h;
-      camera.updateProjectionMatrix();
-      renderer.setSize(w, h);
-      stereoEffect.setSize(w, h);
+          <div class="bg-slate-950/75 border border-slate-700/80 rounded-xl p-2 text-right min-w-[122px]">
+            <div id="wname-${eyeId}" class="text-[10px] text-amber-300 font-bold truncate max-w-[130px]">Weapon</div>
+            <div class="text-lg font-bold text-white leading-none my-0.5">
+              <span id="ammo-${eyeId}">30</span><span id="mag-${eyeId}" class="text-xs text-slate-400">/30</span>
+            </div>
+            <div id="mode-${eyeId}" class="text-[9px] text-sky-300 font-bold uppercase">AUTO &bull; STAND</div>
+            <div id="reload-${eyeId}" class="text-[9px] text-amber-400 font-bold uppercase hidden">RELOADING...</div>
+            <div class="text-[9px] text-slate-400 mt-0.5">
+              MED:<span id="med-${eyeId}" class="text-emerald-300">2</span> &bull;
+              BST:<span id="bst-${eyeId}" class="text-amber-300">2</span> &bull;
+              GRN:<span id="grn-${eyeId}" class="text-rose-300">2</span>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+<!-- ... existing code ... -->
+        document.getElementById(`hp-bar-${eye}`).style.width = `${Math.max(0, player.hp)}%`;
+        document.getElementById(`shield-txt-${eye}`).textContent = Math.max(0, Math.ceil(player.shield));
+        document.getElementById(`shield-bar-${eye}`).style.width = `${Math.max(0, player.shield)}%`;
+        document.getElementById(`boost-txt-${eye}`).textContent = `${Math.round(player.boost)}%`;
+        document.getElementById(`boost-bar-${eye}`).style.width = `${Math.max(0, player.boost)}%`;
+        document.getElementById(`vest-lv-${eye}`).textContent = player.vestLv;
+        document.getElementById(`wname-${eye}`).textContent = w.name;
+        document.getElementById(`ammo-${eye}`).textContent = player.ammo;
+        document.getElementById(`mag-${eye}`).textContent = `/${w.magSize}`;
+        document.getElementById(`med-${eye}`).textContent = player.medkits;
+        document.getElementById(`bst-${eye}`).textContent = player.boosts;
+        document.getElementById(`grn-${eye}`).textContent = player.grenades;
+        const stanceLabel = ['STAND', 'CROUCH', 'PRONE'][player.stance];
+        document.getElementById(`mode-${eye}`).textContent = `${player.fireMode} • ${stanceLabel}`;
+        document.getElementById(`reload-${eye}`).classList.toggle('hidden', !player.reloading);
+<!-- ... existing code ... -->
+        // Lean L1/R1 & Stance (Stand=0, Crouch=0.65, Prone=1.22)
+        const targetLean = (input.leanR ? 1 : 0) - (input.leanL ? 1 : 0);
+        player.lean += (targetLean - player.lean) * Math.min(1, dt * 11);
+        const stanceHeights = [0, 0.65, 1.22];
+        const targetCrouch = stanceHeights[player.stance];
+        player.crouch += (targetCrouch - player.crouch) * Math.min(1, dt * 10);
+
+        // Energy Drink Boost gradual regen & speed bonus
+        if (player.boost > 0) {
+          player.boost = Math.max(0, player.boost - dt * 2.2);
+          if (player.hp < 100) player.hp = Math.min(100, player.hp + dt * 2.8);
+        }
+
+        // Active Frag Grenades Physics & Explosion
+        for (let i = activeGrenades.length - 1; i >= 0; i--) {
+          const g = activeGrenades[i];
+          g.vy -= 22 * dt;
+          g.mesh.position.x += g.vx * dt;
+          g.mesh.position.y += g.vy * dt;
+          g.mesh.position.z += g.vz * dt;
+          const gy = terrainHeight(g.mesh.position.x, g.mesh.position.z);
+          if (g.mesh.position.y < gy + 0.15) {
+            g.mesh.position.y = gy + 0.15;
+            g.vy = -g.vy * 0.35;
+            g.vx *= 0.6; g.vz *= 0.6;
+          }
+          g.fuse -= dt;
+          if (g.fuse <= 0) {
+            sound.playShot('Launcher', 0.45);
+            const gp = g.mesh.position;
+            bots.forEach(b => {
+              if (!b.alive) return;
+              const d = Math.hypot(b.x - gp.x, b.z - gp.z);
+              if (d < 14) {
+                b.hp -= (1 - d / 14) * 145;
+                if (b.hp <= 0) {
+                  b.alive = false;
+                  b.model.root.visible = false;
+                  player.kills++;
+                  sound.playElimination();
+                  addKillFeed(`YOU fragged ${b.name}!`);
+                }
+              }
+            });
+            scene.remove(g.mesh);
+            activeGrenades.splice(i, 1);
+          }
+        }
+<!-- ... existing code ... -->
+          const speed = player.parachuting ? 16 : (player.stance === 2 ? 3.2 : player.stance === 1 ? 5.6 : (player.boost > 25 ? 12.2 : 10.2));
+<!-- ... existing code ... -->
+    function endMatch(won) {
+      gameActive = false;
+      const aliveCount = bots.filter(b => b.alive).length + (won ? 1 : 0);
+
+      // Update & persist account stats
+      currentProfile.matches++;
+      currentProfile.kills += player.kills;
+      if (won) currentProfile.wins++;
+      else currentProfile.deaths++;
+      const xpEarned = player.kills * 75 + (won ? 300 : 80);
+      currentProfile.xp += xpEarned;
+      while (currentProfile.xp >= currentProfile.level * 500) {
+        currentProfile.xp -= currentProfile.level * 500;
+        currentProfile.level++;
+      }
+      persistCurrentProfile();
+
+      const screen = document.getElementById('match-over-screen');
+      document.getElementById('match-result-title').textContent = won ? 'WINNER WINNER CHICKEN DINNER!' : 'ELIMINATED';
+      document.getElementById('match-result-title').className = won ? 'text-2xl sm:text-3xl font-bold text-amber-400 mb-2' : 'text-3xl font-bold text-rose-500 mb-2';
+      document.getElementById('match-result-stats').textContent = `Rank #${won ? 1 : aliveCount + 1} • ${player.kills} Kills • +${xpEarned} XP`;
+      screen.classList.remove('hidden');
+      screen.classList.add('flex');
+    }
+<!-- ... existing code ... -->
+    document.getElementById('enter-vr-btn').addEventListener('click', async () => {
+      sound.init();
+      enableHeadTracking();
+
+      // Request Fullscreen & Landscape Lock for VR Box / Google Cardboard
+      try {
+        if (document.documentElement.requestFullscreen) {
+          await document.documentElement.requestFullscreen();
+        }
+        if (screen.orientation && screen.orientation.lock) {
+          await screen.orientation.lock('landscape').catch(() => {});
+        }
+      } catch (e) {}
+
+      const wsUrl = document.getElementById('aws-ws-url').value.trim();
+      const cognitoId = document.getElementById('aws-cognito-pool').value.trim();
+      currentProfile.awsWs = wsUrl;
+      currentProfile.awsCognito = cognitoId;
+      persistCurrentProfile();
+      if (wsUrl) connectAWSWebSocket(wsUrl);
+
+      document.getElementById('vr-entry-screen').classList.add('hidden');
+      document.getElementById('vr-hud').classList.remove('hidden');
+      document.getElementById('vr-divider').classList.remove('hidden');
+      document.getElementById('lens-mask').classList.remove('hidden');
+
+      restartMatch();
     });
-  </script>
-</body>
-</html>
+<!-- ... existing code ... -->
+```
